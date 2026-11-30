@@ -35,6 +35,7 @@ class AuthController extends Controller
                     'auth_role' => $role,
                     'auth_id'   => $user->getKey(),
                     'auth_nama' => $user->nama,
+                    'auth_foto_profil' => $user->foto_profil,
                 ]);
 
                 return $this->arahkan($role);

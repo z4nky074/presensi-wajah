@@ -7,6 +7,7 @@ use App\Http\Controllers\GuruController;
 use App\Http\Controllers\JadwalController;
 use App\Http\Controllers\DatasetController;
 use App\Http\Controllers\PresensiController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RekapController;
 use Illuminate\Support\Facades\Route;
 
@@ -47,6 +48,11 @@ Route::get('/rekap', [RekapController::class, 'index'])
 Route::get('/jadwal', [JadwalController::class, 'index'])
     ->middleware('role:admin,guru')
     ->name('jadwal.index');
+
+Route::middleware('role:admin,guru')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+});
 
 // Jadwal: hanya admin yang boleh mengubah
 Route::middleware('role:admin')->group(function () {
