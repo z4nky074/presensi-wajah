@@ -43,6 +43,11 @@
             @error('password') <div class="err">{{ $message }}</div> @enderror
         </div>
         <div class="field">
+            <label>Konfirmasi Password (jika diubah)</label>
+            <input type="password" name="password_confirmation" autocomplete="new-password">
+            @error('password_confirmation') <div class="err">{{ $message }}</div> @enderror
+        </div>
+        <div class="field">
             <label>Email</label>
             <input type="email" name="email" value="{{ old('email', $user->email) }}">
             @error('email') <div class="err">{{ $message }}</div> @enderror

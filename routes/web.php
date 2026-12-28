@@ -17,6 +17,11 @@ Route::get('/login', [AuthController::class, 'form'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.proses');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
+// Kiosk tanpa login. CSRF (web middleware) dan rate limit tetap aktif.
+Route::get('/presensi', [PresensiController::class, 'kiosk'])->name('presensi');
+Route::post('/presensi/proses', [PresensiController::class, 'proses'])
+    ->middleware('throttle:60,1')->name('presensi.proses');
+
 Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [RekapController::class, 'dashboard'])->name('dashboard');
     Route::resource('kelas', KelasController::class)->except('show')->parameters(['kelas' => 'kelas']);
@@ -29,10 +34,6 @@ Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function
     Route::get('/dataset/{dataset}/foto', [DatasetController::class, 'foto'])->name('dataset.foto');
     Route::delete('/dataset/{dataset}', [DatasetController::class, 'destroy'])->name('dataset.destroy');
 
-    // Presensi wajah (kamera): hanya admin; admin memilih presensi guru atau siswa
-    Route::get('/presensi', [PresensiController::class, 'kiosk'])->name('presensi');
-    Route::post('/presensi/proses', [PresensiController::class, 'proses'])
-        ->middleware('throttle:60,1')->name('presensi.proses');
 });
 
 Route::middleware('role:guru')->prefix('guru')->name('guru.')->group(function () {
@@ -43,6 +44,14 @@ Route::middleware('role:guru')->prefix('guru')->name('guru.')->group(function ()
 Route::get('/rekap', [RekapController::class, 'index'])
     ->middleware('role:admin,guru')
     ->name('rekap.index');
+Route::get('/rekap/export', [RekapController::class, 'export'])
+    ->middleware('role:admin,guru')
+    ->name('rekap.export');
+Route::get('/rekap/export/excel', [RekapController::class, 'exportExcel'])
+    ->middleware('role:admin,guru')
+    ->name('rekap.export.excel');
+
+
 
 // Jadwal: admin dan guru boleh melihat
 Route::get('/jadwal', [JadwalController::class, 'index'])

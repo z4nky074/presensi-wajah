@@ -42,3 +42,20 @@ input, select { width:100%; padding:.5rem .65rem; border:1px solid #d1d5db; bord
 .pager svg { width:1rem; height:1rem; }
 .pager nav > div:first-child { display:none; }
 .pager nav a, .pager nav span { font-size:.85rem; }
+/* Form wajib, pencarian, tabel responsif */
+.required-mark { color: var(--bad); font-weight: 700; }
+.searchbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin-bottom: 1rem; }
+.searchbar .field { flex: 1 1 220px; min-width: 0; margin: 0; }
+.searchbar .filter-role { flex: 0 1 160px; }
+.table-scroll { overflow-x: auto; }
+.table-scroll table { min-width: 590px; }
+@media (max-width: 680px) {
+    .shell { flex-direction: column; }
+    .sidebar { width: 100%; padding-top: .8rem; }
+    .sidebar .user { margin-top: 0; }
+    .main { padding: 1rem; }
+    .topbar { flex-wrap: wrap; gap: .7rem; }
+    .grid2 { grid-template-columns: minmax(0, 1fr); }
+    .card { padding: .9rem; }
+    .searchbar .filter-role { flex: 1 1 120px; }
+}

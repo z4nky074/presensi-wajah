@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Guru;
+use App\Models\Kelas;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -10,7 +11,7 @@ class GuruController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Guru::orderBy('nama');
+        $query = Guru::with('kelas')->orderBy('nama');
 
         if ($request->filled('q')) {
             $kata = '%'.$request->q.'%';
@@ -22,7 +23,10 @@ class GuruController extends Controller
 
     public function create()
     {
-        return view('guru_crud.form', ['guru' => new Guru()]);
+        return view('guru_crud.form', [
+            'guru' => new Guru(),
+            'kelas' => $this->kelasTersedia(),
+        ]);
     }
 
     public function store(Request $request)
@@ -34,7 +38,10 @@ class GuruController extends Controller
 
     public function edit(Guru $guru)
     {
-        return view('guru_crud.form', ['guru' => $guru]);
+        return view('guru_crud.form', [
+            'guru' => $guru,
+            'kelas' => $this->kelasTersedia($guru),
+        ]);
     }
 
     public function update(Request $request, Guru $guru)
@@ -58,6 +65,16 @@ class GuruController extends Controller
         return back()->with('success', 'Data guru dihapus.');
     }
 
+    private function kelasTersedia(?Guru $guru = null)
+    {
+        return Kelas::where(function ($query) use ($guru) {
+            $query->doesntHave('guru');
+            if ($guru?->id_kelas) {
+                $query->orWhere('id_kelas', $guru->id_kelas);
+            }
+        })->orderBy('tingkat')->orderBy('nama_kelas')->get();
+    }
+
     private function validasi(Request $request, ?Guru $guru = null): array
     {
         return $request->validate([
@@ -67,11 +84,16 @@ class GuruController extends Controller
             'username' => ['required', 'alpha_dash', 'max:50',
                 Rule::unique('guru', 'username')->ignore($guru?->id_guru, 'id_guru'),
                 Rule::unique('admin', 'username')],
-            'password' => [$guru ? 'nullable' : 'required', 'string', 'min:6', 'max:100'],
+            'password' => [$guru ? 'nullable' : 'required', 'required_with:password_confirmation', 'string', 'min:6', 'max:100', 'confirmed'],
+            'id_kelas' => ['nullable', 'integer', 'exists:kelas,id_kelas',
+                Rule::unique('guru', 'id_kelas')->ignore($guru?->id_guru, 'id_guru')],
             'email'    => 'nullable|email|max:150',
             'no_hp'    => 'nullable|string|max:20',
         ], [
             'required'   => ':attribute wajib diisi.',
+            'password.confirmed' => 'Konfirmasi password tidak cocok.',
+            'id_kelas.unique' => 'Kelas ini sudah memiliki wali kelas.',
+            'id_kelas.exists' => 'Kelas tidak ditemukan.',
             'unique'     => ':attribute sudah digunakan.',
             'min'        => ':attribute minimal :min karakter.',
             'max'        => ':attribute terlalu panjang.',

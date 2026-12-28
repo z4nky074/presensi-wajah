@@ -14,8 +14,9 @@
         <button class="btn" type="submit">Filter</button>
     </form>
 
+    <div class="table-scroll">
     <table>
-        <thead><tr><th>NIP</th><th>Nama</th><th>Username</th><th>No. HP</th><th></th></tr></thead>
+        <thead><tr><th>NIP</th><th>Nama</th><th>Username</th><th>No. HP</th><th>Kelas</th><th></th></tr></thead>
         <tbody>
         @forelse ($daftar as $g)
             <tr>
@@ -23,6 +24,7 @@
                 <td>{{ $g->nama }}</td>
                 <td>{{ $g->username }}</td>
                 <td>{{ $g->no_hp ?? '-' }}</td>
+                <td>{{ $g->kelas?->nama_kelas ?? '-' }}</td>
                 <td>
                     <a class="btn sec sm" href="{{ route('admin.guru.edit', $g) }}">Ubah</a>
                     <form method="POST" action="{{ route('admin.guru.destroy', $g) }}" style="display:inline"
@@ -33,10 +35,11 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="5" class="muted">Tidak ada data guru.</td></tr>
+            <tr><td colspan="6" class="muted">Tidak ada data guru.</td></tr>
         @endforelse
         </tbody>
     </table>
+    </div>
     <div class="pager">{{ $daftar->links() }}</div>
 </div>
 @endsection

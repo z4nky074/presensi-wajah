@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Guru;
 use App\Models\JadwalPresensi;
 use App\Models\Presensi;
 use App\Models\Siswa;
@@ -13,7 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
-/** Presensi wajah datang/pulang lewat halaman kamera di dashboard admin (wajib login admin). */
+/** Presensi wajah datang/pulang lewat kiosk publik (tanpa login). */
 class PresensiController extends Controller
 {
     private const HARI = [0 => 'Minggu', 1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu'];
@@ -31,9 +32,8 @@ class PresensiController extends Controller
     public function proses(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'peran' => 'required|in:siswa,guru',
             'jenis' => 'required|in:datang,pulang',
-            'image' => 'required|string',
+            'image' => 'required|string|max:5600000',
         ]);
 
         $binary = base64_decode(preg_replace('#^data:image/\w+;base64,#', '', $data['image']), true);
@@ -52,10 +52,10 @@ class PresensiController extends Controller
             };
         }
 
-        // 2. Pencocokan dengan dataset peran yang dipilih (siswa atau guru)
-        $cocok = $this->pencocok->cocokkan($hasil['encoding'], $data['peran']);
+        // 2. Cocokkan otomatis dari seluruh dataset siswa dan guru.
+        $cocok = $this->pencocok->cocokkan($hasil['encoding']);
         if ($cocok === null) {
-            return $this->balas('unknown', 'Wajah tidak dikenali. Presensi tidak dicatat.');
+            return $this->balas('unknown', 'Wajah tidak dikenali atau hasil pencocokan tidak unik. Presensi tidak dicatat.');
         }
 
         // 3. Cek jadwal hari ini
@@ -85,22 +85,28 @@ class PresensiController extends Controller
         $tanggal = $sekarang->toDateString();
         $jam     = $sekarang->format('H:i:s');
 
+        // Kunci identitas agar dua permintaan bersamaan tidak mencatat dua kali.
+        $pemilik = $cocok['peran'] === 'siswa' ? Siswa::class : Guru::class;
+        $pemilik::whereKey($cocok['id'])->lockForUpdate()->firstOrFail();
+
         $presensi = Presensi::where($kolom, $cocok['id'])->where('tanggal', $tanggal)->lockForUpdate()->first();
 
         if ($jenis === 'datang') {
             if ($presensi && $presensi->jam_masuk) {
-                return $this->balas('duplicate', 'Sudah presensi datang pukul '.substr($presensi->jam_masuk, 0, 5).'.', 200, $cocok);
+                return $this->balas('duplicate', 'Sudah presensi datang pukul '.$presensi->jam_masuk.'.', 200, $cocok, $presensi->keterlambatan_detik);
             }
 
             $batas  = Carbon::parse($tanggal.' '.$jadwal->jam_masuk)->addMinutes(config('face.toleransi_menit'));
-            $status = $sekarang->greaterThan($batas) ? 'Terlambat' : 'Hadir';
+            $telat = max(0, $sekarang->timestamp - $batas->timestamp);
+            $status = $telat > 0 ? 'Terlambat' : 'Hadir';
 
-            Presensi::create([
+            $presensi = Presensi::create([
                 $kolom              => $cocok['id'],
                 'tanggal'           => $tanggal,
                 'jam_masuk'         => $jam,
                 'jenis_presensi'    => 'datang',
                 'status'            => $status,
+                'keterlambatan_detik' => $telat,
                 'confidence'        => $cocok['confidence'],
                 'metode_verifikasi' => 'face_recognition',
             ]);
@@ -109,7 +115,7 @@ class PresensiController extends Controller
                 return $this->balas('no_arrival', 'Belum presensi datang hari ini.', 200, $cocok);
             }
             if ($presensi->jam_pulang) {
-                return $this->balas('duplicate', 'Sudah presensi pulang pukul '.substr($presensi->jam_pulang, 0, 5).'.', 200, $cocok);
+                return $this->balas('duplicate', 'Sudah presensi pulang pukul '.$presensi->jam_pulang.'.', 200, $cocok, $presensi->keterlambatan_detik);
             }
 
             $presensi->update([
@@ -123,6 +129,8 @@ class PresensiController extends Controller
         $kelas = null;
         if ($cocok['peran'] === 'siswa') {
             $kelas = Siswa::with('kelas')->find($cocok['id'])?->kelas?->nama_kelas;
+        } else {
+            $kelas = Guru::with('kelas')->find($cocok['id'])?->kelas?->nama_kelas;
         }
 
         return response()->json([
@@ -134,15 +142,17 @@ class PresensiController extends Controller
             'jenis'           => $jenis,
             'waktu'           => $sekarang->format('H:i:s'),
             'status_presensi' => $status,
+            'keterlambatan_detik' => $presensi->keterlambatan_detik,
         ]);
     }
 
-    private function balas(string $status, string $pesan, int $kode = 200, ?array $cocok = null): JsonResponse
+    private function balas(string $status, string $pesan, int $kode = 200, ?array $cocok = null, ?int $telat = null): JsonResponse
     {
         return response()->json([
             'status'  => $status,
             'message' => $pesan,
             'nama'    => $cocok['nama'] ?? null,
+            'keterlambatan_detik' => $telat,
         ], $kode);
     }
 }
