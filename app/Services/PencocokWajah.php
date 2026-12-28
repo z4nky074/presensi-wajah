@@ -64,6 +64,45 @@ class PencocokWajah
         return $terbaik;
     }
 
+    /**
+     * Cari pemilik LAIN (bukan orang yang sedang didaftarkan) yang wajahnya
+     * terlalu mirip dengan encoding ini. Dipakai saat unggah dataset agar
+     * satu wajah tidak terdaftar atas dua orang.
+     *
+     * @return array{nama:string,peran:string,jarak:float}|null
+     */
+    public function cariDuplikat(array $encoding, string $peran, int $idPemilik): ?array
+    {
+        $batas   = (float) config('face.duplicate_threshold', 0.4);
+        $terbaik = null;
+
+        foreach (DatasetWajah::with(['siswa', 'guru'])->get() as $d) {
+            $idDataset = $d->id_siswa ?? $d->id_guru;
+
+            // lewati foto milik orang yang sedang didaftarkan
+            if ($d->peran === $peran && (int) $idDataset === $idPemilik) {
+                continue;
+            }
+
+            $ref = json_decode($d->face_encoding, true);
+            if (! is_array($ref) || count($ref) !== 128) {
+                continue;
+            }
+
+            $jarak = $this->jarak($encoding, $ref);
+
+            if ($jarak <= $batas && ($terbaik === null || $jarak < $terbaik['jarak'])) {
+                $terbaik = [
+                    'nama'  => $d->pemilik ?? '-',
+                    'peran' => $d->peran,
+                    'jarak' => $jarak,
+                ];
+            }
+        }
+
+        return $terbaik;
+    }
+
     private function jarak(array $a, array $b): float
     {
         $jumlah = 0.0;

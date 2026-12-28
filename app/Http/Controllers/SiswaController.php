@@ -68,7 +68,7 @@ class SiswaController extends Controller
     private function validasi(Request $request, ?Siswa $siswa = null): array
     {
         return $request->validate([
-            'nis' => ['required', 'string', 'max:30',
+            'nis' => ['required', 'regex:/^[0-9]+$/', 'max:30',
                 Rule::unique('siswa', 'nis')->ignore($siswa?->id_siswa, 'id_siswa')],
             'nama'          => 'required|string|max:150',
             'jenis_kelamin' => 'required|in:L,P',
@@ -79,6 +79,7 @@ class SiswaController extends Controller
             'in'       => ':attribute tidak valid.',
             'exists'   => ':attribute tidak ditemukan.',
             'max'      => ':attribute terlalu panjang.',
+            'regex'    => ':attribute hanya boleh berisi angka.',
         ]);
     }
 }

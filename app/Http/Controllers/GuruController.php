@@ -78,8 +78,7 @@ class GuruController extends Controller
     private function validasi(Request $request, ?Guru $guru = null): array
     {
         return $request->validate([
-            'nip' => ['nullable', 'string', 'max:30',
-                Rule::unique('guru', 'nip')->ignore($guru?->id_guru, 'id_guru')],
+            'nip' => ['nullable', 'regex:/^[0-9]+$/', 'max:30', Rule::unique('guru', 'nip')->ignore($guru?->id_guru, 'id_guru')],
             'nama' => 'required|string|max:150',
             'username' => ['required', 'alpha_dash', 'max:50',
                 Rule::unique('guru', 'username')->ignore($guru?->id_guru, 'id_guru'),
@@ -99,6 +98,7 @@ class GuruController extends Controller
             'max'        => ':attribute terlalu panjang.',
             'email'      => 'Format :attribute tidak valid.',
             'alpha_dash' => ':attribute hanya boleh huruf, angka, strip, dan garis bawah.',
+            'regex'      => ':attribute hanya boleh berisi angka.',
         ]);
     }
 }
