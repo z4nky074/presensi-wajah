@@ -6,29 +6,28 @@
         <h1>Dataset Wajah</h1>
         <p class="muted">Kelola sampel wajah guru dan siswa dalam folder masing-masing. Disarankan {{ $min }}–5 foto per orang dengan sudut dan pencahayaan berbeda.</p>
     </div>
+    <a class="btn" href="{{ route('admin.dataset.index', ['status' => 'kosong']) }}#folder-dataset" title="Pilih siswa atau guru yang belum memiliki foto">@include('partials.ui-icon', ['name' => 'plus']) Tambah dataset</a>
 </div>
 
 <div class="dataset-stats" aria-label="Ringkasan kelengkapan dataset">
-    <div class="dataset-stat">
-        <span>Total pemilik</span>
-        <strong>{{ $ringkasan['total'] }}</strong>
-    </div>
-    <div class="dataset-stat dataset-stat-complete">
-        <span>Dataset lengkap</span>
-        <strong>{{ $ringkasan['lengkap'] }}</strong>
-        <small>Minimal {{ $min }} foto</small>
-    </div>
-    <div class="dataset-stat dataset-stat-partial">
-        <span>Perlu tambahan</span>
-        <strong>{{ $ringkasan['kurang'] }}</strong>
-        <small>1–{{ $min - 1 }} foto</small>
-    </div>
-    <div class="dataset-stat dataset-stat-empty">
-        <span>Belum ada foto</span>
-        <strong>{{ $ringkasan['kosong'] }}</strong>
-    </div>
+    @foreach ([
+        ['key' => 'total', 'label' => 'Total pemilik', 'icon' => 'users', 'style' => '', 'hint' => 'Semua siswa dan guru'],
+        ['key' => 'lengkap', 'label' => 'Dataset lengkap', 'icon' => 'check', 'style' => 'dataset-stat-complete', 'hint' => 'Minimal '.$min.' foto'],
+        ['key' => 'kurang', 'label' => 'Perlu tambahan', 'icon' => 'image', 'style' => 'dataset-stat-partial', 'hint' => '1–'.($min - 1).' foto'],
+        ['key' => 'kosong', 'label' => 'Belum ada foto', 'icon' => 'folder', 'style' => 'dataset-stat-empty', 'hint' => 'Tambahkan sampel'],
+    ] as $stat)
+        <a class="dataset-stat {{ $stat['style'] }}" href="{{ route('admin.dataset.index', $stat['key'] === 'total' ? [] : ['status' => $stat['key']]) }}#folder-dataset"
+            @if (($filter['status'] ?? '') === ($stat['key'] === 'total' ? '' : $stat['key'])) aria-current="true" @endif>
+            <div class="stat-head">
+                {{ $stat['label'] }}
+                <span class="stat-icon {{ $stat['key'] === 'kurang' ? 'amber' : ($stat['key'] === 'kosong' ? 'gray' : '') }}">@include('partials.ui-icon', ['name' => $stat['icon']])</span>
+            </div>
+            <strong>{{ $ringkasan[$stat['key']] }}</strong>
+            <small>{{ $stat['hint'] }}</small>
+        </a>
+    @endforeach
 </div>
-<div class="card dataset-library">
+<div class="card dataset-library" id="folder-dataset">
     <div class="dataset-section-head">
         <h2>Folder dataset</h2>
         <span class="muted">{{ $folder->total() }} orang</span>
@@ -36,7 +35,10 @@
     <form method="GET" action="{{ route('admin.dataset.index') }}" class="dataset-filters">
         <div class="field dataset-search">
             <label for="dataset-q">Cari pemilik</label>
-            <input id="dataset-q" type="search" name="q" value="{{ $filter['q'] ?? '' }}" maxlength="100" placeholder="Nama, NIS atau NIP">
+            <div class="search-input">
+                @include('partials.ui-icon', ['name' => 'search'])
+                <input id="dataset-q" type="search" name="q" value="{{ $filter['q'] ?? '' }}" maxlength="100" placeholder="Nama, NIS atau NIP">
+            </div>
         </div>
         <div class="field">
             <label for="dataset-peran">Peran</label>

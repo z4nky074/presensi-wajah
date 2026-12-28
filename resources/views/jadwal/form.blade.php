@@ -2,7 +2,7 @@
 @section('title', $jadwal->exists ? 'Ubah Jadwal' : 'Tambah Jadwal')
 @section('content')
 <div class="topbar"><h1>{{ $jadwal->exists ? 'Ubah' : 'Tambah' }} Jadwal Presensi</h1></div>
-<div class="card" style="max-width:640px">
+<div class="card form-card">
 <form method="POST" action="{{ $jadwal->exists ? route('jadwal.update', $jadwal) : route('jadwal.store') }}">
     @csrf
     @if ($jadwal->exists) @method('PUT') @endif
@@ -44,8 +44,10 @@
             </select>
         </div>
     </div>
+    <div class="form-actions">
     <button class="btn" type="submit">Simpan</button>
     <a class="btn sec" href="{{ route('jadwal.index') }}">Batal</a>
+    </div>
 </form>
 </div>
 @endsection

@@ -8,12 +8,16 @@
     </div>
 </div>
 
-<div class="card">
+<div class="card rekap-filters">
+    <div class="section-head"><h2>Filter rekap</h2></div>
     <form method="GET" action="{{ route('rekap.index') }}">
         <div class="grid2">
             <div class="field">
                 <label for="q">Cari presensi</label>
-                <input type="search" id="q" name="q" value="{{ $filter['q'] ?? '' }}" placeholder="Nama / NIS / NIP">
+                <div class="search-input">
+                    @include('partials.ui-icon', ['name' => 'search'])
+                    <input type="search" id="q" name="q" value="{{ $filter['q'] ?? '' }}" placeholder="Nama / NIS / NIP">
+                </div>
                 @error('q') <div class="err">{{ $message }}</div> @enderror
             </div>
             <div class="field">
@@ -52,11 +56,15 @@
                 </select>
             </div>
         </div>
+        <div class="rekap-actions">
         <button class="btn" type="submit">Terapkan</button>
         <a class="btn sec" href="{{ route('rekap.index') }}">Hari ini</a>
         @if ($bolehExport)
             <button class="btn sec" type="submit" formaction="{{ route('rekap.export') }}">Export CSV</button>
             <button class="btn" type="submit" formaction="{{ route('rekap.export.excel') }}">Export Excel (.xlsx)</button>
+        @endif
+        </div>
+        @if ($bolehExport)
             <p class="muted" style="margin-bottom:0">
                 @if (session('auth_role') === 'guru')
                     Export hanya untuk siswa kelas binaan sendiri. Pilih peran Siswa atau Semua dan kelas sendiri atau Semua.
@@ -71,6 +79,7 @@
 </div>
 
 <div class="card">
+    <div class="section-head"><h2>Daftar presensi</h2></div>
     <div class="table-scroll">
     <table>
         <thead>
@@ -80,12 +89,12 @@
         @forelse ($daftar as $p)
             <tr>
                 <td>{{ $p->tanggal->format('d-m-Y') }}</td>
-                <td>{{ $p->nama }}</td>
+                <td class="cell-name">{{ $p->nama }}</td>
                 <td>{{ $p->peran }}</td>
                 <td>{{ $p->nama_kelas }}</td>
                 <td>{{ $p->jam_masuk ? substr($p->jam_masuk, 0, 5) : '-' }}</td>
                 <td>{{ $p->jam_pulang ? substr($p->jam_pulang, 0, 5) : '-' }}</td>
-                <td>{{ $p->status }}</td>
+                <td><span class="attendance-status {{ $p->status === 'Hadir' ? 'present' : 'late' }}">{{ $p->status }}</span></td>
                 <td>{{ $p->durasi_keterlambatan }}</td>
             </tr>
         @empty

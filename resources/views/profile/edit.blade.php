@@ -2,7 +2,8 @@
 @section('title', 'Edit Profil')
 @section('content')
 <div class="topbar"><h1>Edit Profil</h1></div>
-<div class="card" style="max-width:640px">
+<div class="card form-card">
+    <div class="section-head"><h2>Informasi profil</h2></div>
 <form method="POST" action="{{ route('profile.update') }}" enctype="multipart/form-data" autocomplete="off">
     @csrf
     @method('PUT')
@@ -60,8 +61,10 @@
             </div>
         @endif
     </div>
+    <div class="form-actions">
     <button class="btn" type="submit">Simpan Profil</button>
     <a class="btn sec" href="{{ session('auth_role') === 'admin' ? route('admin.dashboard') : route('guru.dashboard') }}">Batal</a>
+    </div>
 </form>
 </div>
 @endsection

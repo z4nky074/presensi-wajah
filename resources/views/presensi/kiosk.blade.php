@@ -2,51 +2,56 @@
 @section('title', 'Presensi Wajah')
 @section('guest-width', 'wide')
 @section('content')
-<style>
-    .kiosk { background: #0b1f1e; color: #e6fffb; border-radius: 14px; display: flex; flex-direction: column; align-items: center; padding: 1.5rem 1rem; }
-    .kiosk .jam { font-size: 2.6rem; font-weight: 700; letter-spacing: .03em; font-variant-numeric: tabular-nums; color: #fff; }
-    .kiosk .tgl { opacity: .75; margin-bottom: 1rem; }
-    .kiosk .modebar { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin: .4rem 0 .8rem; }
-    .kiosk .modebar button { padding: .65rem 1.6rem; border-radius: 999px; border: 2px solid #14b8a6; background: transparent; color: #99f6e4; font-size: 1.05rem; cursor: pointer; font-family: inherit; }
-    .kiosk .modebar button:disabled { opacity: .65; cursor: wait; }
-    .kiosk .modebar button.on { background: #14b8a6; color: #04302c; font-weight: 700; }
-    .kiosk .camera { position: relative; width: min(640px, 100%); aspect-ratio: 4/3; background: #000; border-radius: 14px; overflow: hidden; border: 4px solid #14b8a6; transition: border-color .2s; margin-top: .4rem; }
-    .kiosk .camera.success { border-color: #22c55e; }
-    .kiosk .camera.fail { border-color: #ef4444; }
-    .kiosk .camera.warn { border-color: #f59e0b; }
-    .kiosk .camera video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-    .kiosk .overlay { position: absolute; left: 0; right: 0; bottom: 0; padding: 1rem; background: linear-gradient(transparent, rgba(0,0,0,.8)); text-align: center; }
-    .kiosk .overlay b { display: block; font-size: clamp(1rem, 3vw, 1.4rem); }
-    .kiosk .overlay span { display: block; overflow-wrap: anywhere; }
-    .kiosk .timing { font-size: .9rem; color: #99f6e4; }
-    .kiosk .statusline { margin-top: 1rem; font-size: 1.1rem; min-height: 1.7rem; text-align: center; }
-</style>
-
-<div class="guest-header">
-    <div>
-        <h1>Presensi Wajah</h1>
-        <div class="muted">SMK Ar Rahmah Bantul</div>
-    </div>
-    <a class="btn sec" href="{{ route('login') }}">Kembali ke Login</a>
-</div>
-<p class="muted">Pilih datang atau pulang, lalu hadapkan satu wajah ke kamera.</p>
-
 <div class="kiosk">
-    <div class="jam" id="jam">--:--:--</div>
-    <div class="tgl" id="tgl"></div>
+    <header class="kiosk-header">
+        <div class="brand kiosk-brand">
+            <img src="{{ asset('images/logo-sekolah-ui.webp') }}" alt="Logo SMK Ar-Rahmah" width="37" height="42">
+            <div><strong>SPPS</strong><small>SMK Ar-Rahmah Bantul</small></div>
+        </div>
+        <a class="btn sec" href="{{ route('login') }}">Kembali ke Login</a>
+    </header>
+    <div class="kiosk-content">
+        <div class="kiosk-title">
+            <h1>Presensi Wajah</h1>
+            <p class="muted">Pilih datang atau pulang, lalu hadapkan satu wajah ke kamera.</p>
+        </div>
+        <div class="kiosk-layout">
+            <section class="camera-card" aria-label="Kamera presensi">
+                <div class="camera-top">
+                    <span>Kamera presensi</span>
+                    @include('partials.ui-icon', ['name' => 'camera'])
+                </div>
+                <div class="camera" id="camera">
+                    <video id="video" autoplay playsinline muted></video>
+                    <div class="camera-guide" aria-hidden="true"></div>
+                    <div class="overlay" id="overlay" hidden><b id="ov-nama"></b><span id="ov-info"></span></div>
+                </div>
+                <canvas id="canvas" hidden></canvas>
+                <div class="camera-bottom">
+                    <span class="timing" id="timing" aria-live="polite"></span>
+                    <span>WIB</span>
+                </div>
+            </section>
 
-    <div class="modebar">
-        <button type="button" id="btn-datang" class="on">Datang</button>
-        <button type="button" id="btn-pulang">Pulang</button>
+            <section class="card kiosk-info" aria-label="Informasi presensi">
+                <div class="tgl muted" id="tgl"></div>
+                <div class="jam" id="jam">--:--:--</div>
+                <div class="muted">Waktu Indonesia Barat</div>
+                <hr>
+                <div class="kiosk-label">Jenis presensi</div>
+                <div class="modebar">
+                    <button type="button" id="btn-datang" class="on" aria-pressed="true">Datang</button>
+                    <button type="button" id="btn-pulang" aria-pressed="false">Pulang</button>
+                </div>
+                <hr>
+                <div class="kiosk-label">Status</div>
+                <div class="scan-status">
+                    <div class="statusline" id="status" role="status" aria-live="polite">Menyalakan kamera&hellip;</div>
+                    <small>Identitas siswa dan guru dikenali otomatis.</small>
+                </div>
+            </section>
+        </div>
     </div>
-
-    <div class="camera" id="camera">
-        <video id="video" autoplay playsinline muted></video>
-        <div class="overlay" id="overlay" hidden><b id="ov-nama"></b><span id="ov-info"></span></div>
-    </div>
-    <canvas id="canvas" hidden></canvas>
-    <div class="statusline" id="status" role="status" aria-live="polite">Menyalakan kamera&hellip;</div>
-    <div class="timing" id="timing" aria-live="polite"></div>
 </div>
 @endsection
 

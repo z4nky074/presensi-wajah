@@ -2,7 +2,7 @@
 @section('title', $kelas->exists ? 'Ubah Kelas' : 'Tambah Kelas')
 @section('content')
 <div class="topbar"><h1>{{ $kelas->exists ? 'Ubah' : 'Tambah' }} Kelas</h1></div>
-<div class="card" style="max-width:640px">
+<div class="card form-card">
 <form method="POST" action="{{ $kelas->exists ? route('admin.kelas.update', $kelas) : route('admin.kelas.store') }}">
     @csrf
     @if ($kelas->exists) @method('PUT') @endif
@@ -30,8 +30,10 @@
 
     </div>
     <p class="muted"><span class="required-mark">*</span> Wajib diisi.</p>
+    <div class="form-actions">
     <button class="btn" type="submit">Simpan</button>
     <a class="btn sec" href="{{ route('admin.kelas.index') }}">Batal</a>
+    </div>
 </form>
 </div>
 @endsection

@@ -2,7 +2,7 @@
 @section('title', $guru->exists ? 'Ubah Guru' : 'Tambah Guru')
 @section('content')
 <div class="topbar"><h1>{{ $guru->exists ? 'Ubah' : 'Tambah' }} Guru</h1></div>
-<div class="card" style="max-width:640px">
+<div class="card form-card">
 <form method="POST" action="{{ $guru->exists ? route('admin.guru.update', $guru) : route('admin.guru.store') }}" autocomplete="off">
     @csrf
     @if ($guru->exists) @method('PUT') @endif
@@ -57,8 +57,10 @@
         </div>
     </div>
     <p class="muted"><span class="required-mark">*</span> Wajib diisi.</p>
+    <div class="form-actions">
     <button class="btn" type="submit">Simpan</button>
     <a class="btn sec" href="{{ route('admin.guru.index') }}">Batal</a>
+    </div>
 </form>
 </div>
 @endsection
