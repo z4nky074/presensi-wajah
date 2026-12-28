@@ -8,9 +8,14 @@ class Guru extends Model
 {
     protected $table = 'guru';
     protected $primaryKey = 'id_guru';
-    protected $fillable = ['nip', 'nama', 'username', 'password', 'email', 'no_hp'];
+    protected $fillable = ['nip', 'nama', 'username', 'password', 'email', 'no_hp', 'foto_profil', 'id_kelas'];
     protected $hidden = ['password'];
     protected $casts = ['password' => 'hashed'];
+
+    public function kelas()
+    {
+        return $this->belongsTo(Kelas::class, 'id_kelas', 'id_kelas');
+    }
 
     public function dataset()
     {

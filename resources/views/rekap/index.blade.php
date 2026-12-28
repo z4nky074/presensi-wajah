@@ -12,6 +12,11 @@
     <form method="GET" action="{{ route('rekap.index') }}">
         <div class="grid2">
             <div class="field">
+                <label for="q">Cari presensi</label>
+                <input type="search" id="q" name="q" value="{{ $filter['q'] ?? '' }}" placeholder="Nama / NIS / NIP">
+                @error('q') <div class="err">{{ $message }}</div> @enderror
+            </div>
+            <div class="field">
                 <label for="dari">Dari tanggal</label>
                 <input type="date" id="dari" name="dari" value="{{ $dari }}">
                 @error('dari') <div class="err">{{ $message }}</div> @enderror
@@ -30,7 +35,7 @@
                 </select>
             </div>
             <div class="field">
-                <label for="id_kelas">Kelas (siswa)</label>
+                <label for="id_kelas">Kelas (sesuai peran)</label>
                 <select id="id_kelas" name="id_kelas">
                     <option value="">Semua</option>
                     @foreach ($kelas as $k)
@@ -49,13 +54,27 @@
         </div>
         <button class="btn" type="submit">Terapkan</button>
         <a class="btn sec" href="{{ route('rekap.index') }}">Hari ini</a>
+        @if ($bolehExport)
+            <button class="btn sec" type="submit" formaction="{{ route('rekap.export') }}">Export CSV</button>
+            <button class="btn" type="submit" formaction="{{ route('rekap.export.excel') }}">Export Excel (.xlsx)</button>
+            <p class="muted" style="margin-bottom:0">
+                @if (session('auth_role') === 'guru')
+                    Export hanya untuk siswa kelas binaan sendiri. Pilih peran Siswa atau Semua dan kelas sendiri atau Semua.
+                @else
+                    Export mengikuti filter formulir. Pilih peran Siswa atau Guru; pilihan Semua mengekspor siswa.
+                @endif
+            </p>
+        @else
+            <p class="muted" style="margin-bottom:0">Export CSV dan Excel tersedia untuk guru yang telah ditempatkan pada kelas.</p>
+        @endif
     </form>
 </div>
 
 <div class="card">
+    <div class="table-scroll">
     <table>
         <thead>
-            <tr><th>Tanggal</th><th>Nama</th><th>Peran</th><th>Kelas</th><th>Masuk</th><th>Pulang</th><th>Status</th></tr>
+            <tr><th>Tanggal</th><th>Nama</th><th>Peran</th><th>Kelas</th><th>Masuk</th><th>Pulang</th><th>Status</th><th>Keterlambatan</th></tr>
         </thead>
         <tbody>
         @forelse ($daftar as $p)
@@ -67,12 +86,14 @@
                 <td>{{ $p->jam_masuk ? substr($p->jam_masuk, 0, 5) : '-' }}</td>
                 <td>{{ $p->jam_pulang ? substr($p->jam_pulang, 0, 5) : '-' }}</td>
                 <td>{{ $p->status }}</td>
+                <td>{{ $p->durasi_keterlambatan }}</td>
             </tr>
         @empty
-            <tr><td colspan="7" class="muted">Tidak ada data presensi pada filter ini.</td></tr>
+            <tr><td colspan="8" class="muted">Tidak ada data presensi pada filter ini.</td></tr>
         @endforelse
         </tbody>
     </table>
+    </div>
     <div class="pager">{{ $daftar->links() }}</div>
 </div>
 @endsection

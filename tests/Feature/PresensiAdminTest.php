@@ -92,10 +92,9 @@ class PresensiAdminTest extends TestCase
         $this->flaskPalsu->nilai = $nilai;
     }
 
-    private function kirim(string $peran, string $jenis)
+    private function kirim(string $jenis)
     {
-        return $this->admin()->postJson(route('admin.presensi.proses'), [
-            'peran' => $peran,
+        return $this->postJson(route('presensi.proses'), [
             'jenis' => $jenis,
             'image' => 'data:image/jpeg;base64,'.base64_encode('gambar-palsu'),
         ]);
@@ -103,32 +102,21 @@ class PresensiAdminTest extends TestCase
 
     // ---- akses ----
 
-    public function test_tamu_dialihkan_ke_login(): void
+    public function test_tamu_dapat_membuka_kiosk_dari_login(): void
     {
-        $this->get('/admin/presensi')->assertRedirect(route('login'));
-        $this->post('/admin/presensi/proses')->assertRedirect(route('login'));
+        $this->get('/login')->assertOk()->assertSee(route('presensi'), false);
+        $this->get('/presensi')->assertOk()
+            ->assertSee('Datang')
+            ->assertSee('Pulang')
+            ->assertDontSee('Presensi Siswa')
+            ->assertDontSee('Presensi Guru');
     }
 
-    public function test_guru_tidak_boleh_membuka_atau_memproses_presensi(): void
+    public function test_route_kiosk_lama_sudah_tidak_ada(): void
     {
-        $this->gurulogin()->get('/admin/presensi')->assertForbidden();
-        $this->gurulogin()->postJson('/admin/presensi/proses', [])->assertForbidden();
-    }
-
-    public function test_route_lama_publik_dan_route_guru_sudah_tidak_ada(): void
-    {
-        $this->get('/presensi')->assertNotFound();
-        $this->postJson('/presensi/proses', [])->assertNotFound();
-        $this->gurulogin()->get('/guru/presensi')->assertNotFound();
-    }
-
-    public function test_admin_membuka_halaman_kamera_dengan_pilihan_siswa_dan_guru(): void
-    {
-        $this->admin()->get('/admin/presensi')
-            ->assertOk()
-            ->assertSee('Presensi Siswa')
-            ->assertSee('Presensi Guru')
-            ->assertSee('admin\/presensi\/proses', false); // URL di JS berbentuk JSON (garis miring di-escape)
+        $this->get('/admin/presensi')->assertNotFound();
+        $this->postJson('/admin/presensi/proses', [])->assertNotFound();
+        $this->get('/guru/presensi')->assertNotFound();
     }
 
     // ---- pencatatan ----
@@ -137,16 +125,16 @@ class PresensiAdminTest extends TestCase
     {
         $this->flask(0.1);
 
-        $this->kirim('siswa', 'datang')->assertOk()
+        $this->kirim('datang')->assertOk()
             ->assertJson(['status' => 'success', 'nama' => 'Siswa Uji', 'peran' => 'Siswa', 'kelas' => 'XII RPL 1', 'status_presensi' => 'Hadir']);
         $this->assertDatabaseCount('presensi', 1);
 
-        $this->kirim('siswa', 'datang')->assertJson(['status' => 'duplicate']);
+        $this->kirim('datang')->assertJson(['status' => 'duplicate']);
         $this->assertDatabaseCount('presensi', 1);
 
         Carbon::setTestNow(Carbon::parse('2026-11-25 15:05:00', 'Asia/Jakarta'));
-        $this->kirim('siswa', 'pulang')->assertJson(['status' => 'success']);
-        $this->kirim('siswa', 'pulang')->assertJson(['status' => 'duplicate']);
+        $this->kirim('pulang')->assertJson(['status' => 'success']);
+        $this->kirim('pulang')->assertJson(['status' => 'duplicate']);
 
         $p = Presensi::first();
         $this->assertSame('06:30:00', $p->jam_masuk);
@@ -161,7 +149,7 @@ class PresensiAdminTest extends TestCase
         $this->flask(0.5);
         Carbon::setTestNow(Carbon::parse('2026-11-25 07:20:00', 'Asia/Jakarta'));
 
-        $this->kirim('guru', 'datang')->assertOk()
+        $this->kirim('datang')->assertOk()
             ->assertJson(['status' => 'success', 'nama' => 'Guru Uji', 'peran' => 'Guru', 'status_presensi' => 'Terlambat']);
 
         $p = Presensi::first();
@@ -169,23 +157,47 @@ class PresensiAdminTest extends TestCase
         $this->assertNull($p->id_siswa);
     }
 
-    public function test_mode_dipilih_membatasi_pencocokan_peran(): void
+    public function test_peran_dikenali_otomatis_dan_input_peran_diabaikan(): void
     {
-        // wajah siswa dipindai saat admin memilih mode guru: tidak boleh dikenali
-        $this->flask(0.1);
-        $this->kirim('guru', 'datang')->assertJson(['status' => 'unknown']);
-        $this->assertDatabaseCount('presensi', 0);
-
-        // wajah guru dipindai saat mode siswa
         $this->flask(0.5);
-        $this->kirim('siswa', 'datang')->assertJson(['status' => 'unknown']);
+        $this->postJson(route('presensi.proses'), [
+            'peran' => 'siswa', 'jenis' => 'datang',
+            'image' => 'data:image/jpeg;base64,'.base64_encode('gambar-palsu'),
+        ])->assertOk()->assertJson(['status' => 'success', 'peran' => 'Guru']);
+        $this->assertDatabaseHas('presensi', ['id_guru' => $this->guru->id_guru]);
+    }
+
+    public function test_dua_identitas_dengan_encoding_sama_tidak_dicatat(): void
+    {
+        DatasetWajah::create([
+            'id_guru' => $this->guru->id_guru, 'foto' => 'duplikat.jpg',
+            'face_encoding' => json_encode(array_fill(0, 128, 0.1)),
+        ]);
+        $this->flask(0.1);
+        $this->kirim('datang')->assertJson(['status' => 'unknown']);
         $this->assertDatabaseCount('presensi', 0);
+    }
+
+    public function test_durasi_keterlambatan_setelah_toleransi_disimpan_dan_dipakai_kembali(): void
+    {
+        config(['face.toleransi_menit' => 5]);
+        Carbon::setTestNow(Carbon::parse('2026-11-25 07:08:24', 'Asia/Jakarta'));
+        $this->flask(0.1);
+
+        $this->kirim('datang')->assertOk()->assertJson([
+            'status' => 'success', 'status_presensi' => 'Terlambat', 'keterlambatan_detik' => 204,
+        ]);
+        $this->assertDatabaseHas('presensi', ['id_siswa' => $this->siswa->id_siswa, 'keterlambatan_detik' => 204]);
+        Carbon::setTestNow(Carbon::parse('2026-11-25 07:20:00', 'Asia/Jakarta'));
+        $this->kirim('datang')->assertJson(['status' => 'duplicate', 'keterlambatan_detik' => 204]);
+        $this->admin()->get('/admin')->assertSee('3 menit 24 detik');
+        $this->admin()->get('/rekap')->assertSee('3 menit 24 detik');
     }
 
     public function test_pulang_sebelum_datang_ditolak(): void
     {
         $this->flask(0.1);
-        $this->kirim('siswa', 'pulang')->assertJson(['status' => 'no_arrival']);
+        $this->kirim('pulang')->assertJson(['status' => 'no_arrival']);
         $this->assertDatabaseCount('presensi', 0);
     }
 
@@ -194,7 +206,7 @@ class PresensiAdminTest extends TestCase
         $this->flask(0.1);
         JadwalPresensi::where('peran', 'siswa')->update(['status' => 'nonaktif']);
 
-        $this->kirim('siswa', 'datang')->assertOk()->assertJson(['status' => 'no_schedule']);
+        $this->kirim('datang')->assertOk()->assertJson(['status' => 'no_schedule']);
         $this->assertDatabaseCount('presensi', 0);
     }
 
@@ -202,18 +214,18 @@ class PresensiAdminTest extends TestCase
     {
         foreach (['no_face' => 200, 'multiple_faces' => 200, 'service_down' => 503] as $kode => $http) {
             $this->flask($kode);
-            $this->kirim('siswa', 'datang')->assertStatus($http)
+            $this->kirim('datang')->assertStatus($http)
                 ->assertJson(['status' => $kode === 'service_down' ? 'error' : $kode]);
         }
         $this->assertDatabaseCount('presensi', 0);
     }
 
-    public function test_validasi_peran_dan_jenis(): void
+    public function test_validasi_jenis_dan_gambar(): void
     {
         $this->flask(0.1);
-        $this->kirim('admin', 'datang')->assertStatus(422);
-        $this->kirim('siswa', 'lembur')->assertStatus(422);
-        $this->admin()->postJson(route('admin.presensi.proses'), ['jenis' => 'datang', 'image' => 'x'])->assertStatus(422);
+        $this->kirim('lembur')->assertStatus(422);
+        $this->postJson(route('presensi.proses'), ['jenis' => 'datang', 'image' => '!'])->assertStatus(422);
+        $this->postJson(route('presensi.proses'), ['jenis' => 'datang'])->assertStatus(422);
         $this->assertDatabaseCount('presensi', 0);
     }
 
@@ -251,9 +263,25 @@ class PresensiAdminTest extends TestCase
         $this->admin()->get('/rekap?dari=bukan-tanggal')->assertSessionHasErrors('dari');
     }
 
-    public function test_sidebar_hanya_menampilkan_menu_kamera_untuk_admin(): void
+    public function test_sidebar_admin_dan_guru_tidak_menampilkan_kiosk(): void
     {
-        $this->admin()->get('/admin')->assertSee(route('admin.presensi'), false);
-        $this->gurulogin()->get('/guru')->assertDontSee('/admin/presensi', false)->assertSee(route('rekap.index'), false);
+        $this->admin()->get('/admin')->assertDontSee(route('presensi'), false);
+        $this->gurulogin()->get('/guru')->assertDontSee(route('presensi'), false)->assertSee(route('rekap.index'), false);
+    }
+
+    public function test_pencarian_dan_filter_dashboard_menggunakan_database(): void
+    {
+        foreach (['id_siswa' => $this->siswa->id_siswa, 'id_guru' => $this->guru->id_guru] as $kolom => $id) {
+            Presensi::create([$kolom => $id, 'tanggal' => '2026-11-25', 'jam_masuk' => '06:30:00', 'jenis_presensi' => 'datang', 'status' => 'Hadir']);
+        }
+
+        $this->admin()->get('/admin?q=1001&peran=siswa')
+            ->assertOk()->assertSee('Siswa Uji')->assertDontSee('Guru Uji');
+        $this->admin()->get('/admin?peran=guru')
+            ->assertOk()->assertSee('Guru Uji')->assertDontSee('Siswa Uji');
+        $this->gurulogin()->get('/guru?q=1001&peran=siswa')
+            ->assertOk()->assertSee('Siswa Uji');
+        $this->gurulogin()->get('/guru?peran=siswa&q=Guru')
+            ->assertOk()->assertSee('Tidak ada presensi yang sesuai.');
     }
 }

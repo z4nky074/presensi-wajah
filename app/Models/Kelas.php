@@ -10,6 +10,11 @@ class Kelas extends Model
     protected $primaryKey = 'id_kelas';
     protected $fillable = ['nama_kelas', 'jurusan', 'tingkat', 'wali_kelas'];
 
+    public function guru()
+    {
+        return $this->hasOne(Guru::class, 'id_kelas', 'id_kelas');
+    }
+
     public function siswa()
     {
         return $this->hasMany(Siswa::class, 'id_kelas', 'id_kelas');

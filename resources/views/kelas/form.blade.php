@@ -8,13 +8,14 @@
     @if ($kelas->exists) @method('PUT') @endif
     <div class="grid2">
         <div class="field">
-            <label>Nama Kelas</label>
+            <label>Nama Kelas <span class="required-mark" aria-hidden="true">*</span></label>
             <input name="nama_kelas" value="{{ old('nama_kelas', $kelas->nama_kelas) }}" placeholder="contoh: X TKJ 1" required>
             @error('nama_kelas') <div class="err">{{ $message }}</div> @enderror
         </div>
         <div class="field">
-            <label>Tingkat</label>
+            <label>Tingkat <span class="required-mark" aria-hidden="true">*</span></label>
             <select name="tingkat" required>
+                <option value="">- pilih tingkat -</option>
                 @foreach (['X', 'XI', 'XII'] as $t)
                     <option value="{{ $t }}" @selected(old('tingkat', $kelas->tingkat) === $t)>{{ $t }}</option>
                 @endforeach
@@ -22,16 +23,13 @@
             @error('tingkat') <div class="err">{{ $message }}</div> @enderror
         </div>
         <div class="field">
-            <label>Jurusan</label>
+            <label>Jurusan <span class="required-mark" aria-hidden="true">*</span></label>
             <input name="jurusan" value="{{ old('jurusan', $kelas->jurusan) }}" required>
             @error('jurusan') <div class="err">{{ $message }}</div> @enderror
         </div>
-        <div class="field">
-            <label>Wali Kelas</label>
-            <input name="wali_kelas" value="{{ old('wali_kelas', $kelas->wali_kelas) }}">
-            @error('wali_kelas') <div class="err">{{ $message }}</div> @enderror
-        </div>
+
     </div>
+    <p class="muted"><span class="required-mark">*</span> Wajib diisi.</p>
     <button class="btn" type="submit">Simpan</button>
     <a class="btn sec" href="{{ route('admin.kelas.index') }}">Batal</a>
 </form>

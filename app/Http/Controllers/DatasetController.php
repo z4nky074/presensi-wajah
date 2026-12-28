@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\DatasetWajah;
 use App\Models\Guru;
+use App\Models\Kelas;
 use App\Models\Siswa;
 use App\Services\FaceService;
 use App\Services\PencocokWajah;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Storage;
 
 class DatasetController extends Controller
@@ -21,51 +23,103 @@ class DatasetController extends Controller
 
     public function index(Request $request)
     {
-        $query = DatasetWajah::with(['siswa.kelas', 'guru'])->orderByDesc('tanggal_upload');
+        $filter = $request->validate([
+            'q'        => 'nullable|string|max:100',
+            'peran'    => 'nullable|in:siswa,guru',
+            'id_kelas' => 'nullable|integer|exists:kelas,id_kelas',
+            'status'   => 'nullable|in:lengkap,kurang,kosong',
+        ]);
 
-        if ($request->input('peran') === 'siswa') {
-            $query->whereNotNull('id_siswa');
-        } elseif ($request->input('peran') === 'guru') {
-            $query->whereNotNull('id_guru');
-        }
+        // Ambil jumlah dan ID sampul saja, bukan isi face_encoding atau file foto.
+        // Folder diidentifikasi oleh pasangan (peran, ID), bukan nama orang.
+        $semua = collect();
+        foreach (['siswa' => Siswa::class, 'guru' => Guru::class] as $peran => $model) {
+            $kolom = 'id_'.$peran;
+            $ringkasan = DatasetWajah::whereNotNull($kolom)
+                ->selectRaw($kolom.', COUNT(*) as jumlah, MAX(id_dataset) as sampul_id')
+                ->groupBy($kolom)->get()->keyBy($kolom);
 
-        $siswa = Siswa::with('kelas')->orderBy('nama')->get();
-        $guru  = Guru::orderBy('nama')->get();
-
-        // Jumlah foto per orang
-        $jumlahSiswa = DatasetWajah::whereNotNull('id_siswa')
-            ->selectRaw('id_siswa, COUNT(*) as n')->groupBy('id_siswa')->pluck('n', 'id_siswa');
-        $jumlahGuru = DatasetWajah::whereNotNull('id_guru')
-            ->selectRaw('id_guru, COUNT(*) as n')->groupBy('id_guru')->pluck('n', 'id_guru');
-
-        // Daftar orang yang fotonya masih kurang dari batas minimal
-        $kurang = collect();
-        foreach ($siswa as $s) {
-            $n = (int) ($jumlahSiswa[$s->id_siswa] ?? 0);
-            if ($n < self::MIN_FOTO) {
-                $kurang->push(['nama' => $s->nama, 'peran' => 'Siswa', 'kelas' => $s->kelas->nama_kelas ?? '-', 'jumlah' => $n]);
-            }
-        }
-        foreach ($guru as $g) {
-            $n = (int) ($jumlahGuru[$g->id_guru] ?? 0);
-            if ($n < self::MIN_FOTO) {
-                $kurang->push(['nama' => $g->nama, 'peran' => 'Guru', 'kelas' => '-', 'jumlah' => $n]);
+            $nomor = $peran === 'siswa' ? 'nis' : 'nip';
+            $pemilik = $model::select($kolom, 'nama', $nomor, 'id_kelas')->with('kelas')->get();
+            foreach ($pemilik as $orang) {
+                $info = $ringkasan->get($orang->getKey());
+                $semua->push($this->folderInfo(
+                    $peran, $orang, (int) ($info?->jumlah ?? 0), $info?->sampul_id
+                ));
             }
         }
 
-        $total = $siswa->count() + $guru->count();
+        $ringkasan = [
+            'total'   => $semua->count(),
+            'lengkap' => $semua->where('status', 'lengkap')->count(),
+            'kurang'  => $semua->where('status', 'kurang')->count(),
+            'kosong'  => $semua->where('status', 'kosong')->count(),
+        ];
+
+        $q = trim($filter['q'] ?? '');
+        $hasil = $semua->filter(function (array $folder) use ($filter, $q) {
+            if (! empty($filter['peran']) && $folder['peran'] !== $filter['peran']) {
+                return false;
+            }
+            if (! empty($filter['status']) && $folder['status'] !== $filter['status']) {
+                return false;
+            }
+            if (! empty($filter['id_kelas']) && (string) $folder['id_kelas'] !== (string) $filter['id_kelas']) {
+                return false;
+            }
+
+            return $q === '' || str_contains(mb_strtolower($folder['nama'].' '.$folder['nomor']), mb_strtolower($q));
+        })->sortBy('nama', SORT_NATURAL | SORT_FLAG_CASE)->values();
+
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $folder = new LengthAwarePaginator(
+            $hasil->forPage($page, 12)->values(),
+            $hasil->count(),
+            12,
+            $page,
+            ['path' => $request->url()]
+        );
 
         return view('dataset.index', [
-            'daftar'      => $query->paginate(18)->withQueryString(),
-            'siswa'       => $siswa,
-            'guru'        => $guru,
-            'jumlahSiswa' => $jumlahSiswa,
-            'jumlahGuru'  => $jumlahGuru,
-            'kurang'      => $kurang->sortBy('jumlah')->values(),
-            'total'       => $total,
-            'lengkap'     => $total - $kurang->count(),
-            'min'         => self::MIN_FOTO,
+            'folder'    => $folder->withQueryString(),
+            'ringkasan' => $ringkasan,
+            'filter'    => $filter,
+            'kelas'     => Kelas::orderBy('nama_kelas')->get(),
+            'min'       => self::MIN_FOTO,
         ]);
+    }
+
+    /** Galeri satu pemilik, termasuk pemilik yang belum mempunyai sampel. */
+    public function show(string $peran, string $id)
+    {
+        abort_unless(in_array($peran, ['siswa', 'guru'], true), 404);
+        $model = $peran === 'siswa' ? Siswa::class : Guru::class;
+        $pemilik = $model::with('kelas')->findOrFail($id);
+        $daftar = $pemilik->dataset()
+            ->select('id_dataset', 'tanggal_upload')
+            ->orderByDesc('id_dataset')
+            ->paginate(20);
+
+        return view('dataset.show', [
+            'folder' => $this->folderInfo($peran, $pemilik, $daftar->total()),
+            'daftar' => $daftar,
+            'min'    => self::MIN_FOTO,
+        ]);
+    }
+
+    private function folderInfo(string $peran, Siswa|Guru $orang, int $jumlah, $sampul = null): array
+    {
+        return [
+            'peran'     => $peran,
+            'id'        => $orang->getKey(),
+            'nama'      => $orang->nama,
+            'nomor'     => $peran === 'siswa' ? $orang->nis : ($orang->nip ?? ''),
+            'kelas'     => $orang->kelas?->nama_kelas ?? '-',
+            'id_kelas'  => $orang->id_kelas,
+            'jumlah'    => $jumlah,
+            'sampul_id' => $sampul,
+            'status'    => $jumlah === 0 ? 'kosong' : ($jumlah < self::MIN_FOTO ? 'kurang' : 'lengkap'),
+        ];
     }
 
     public function store(Request $request)
@@ -133,8 +187,10 @@ class DatasetController extends Controller
             $berhasil++;
         }
 
-        $redirect = redirect()->route('admin.dataset.index')
-            ->withInput($request->only('peran', 'id_siswa', 'id_guru'));
+        $redirect = redirect()->route('admin.dataset.show', [
+            'peran' => $data['peran'],
+            'id'    => $data[$kolom],
+        ]);
 
         if ($berhasil > 0) {
             $redirect->with('success', $berhasil.' foto berhasil disimpan.');
@@ -156,10 +212,16 @@ class DatasetController extends Controller
 
     public function destroy(DatasetWajah $dataset)
     {
+        $peran = $dataset->peran;
+        $id = $peran === 'siswa' ? $dataset->id_siswa : $dataset->id_guru;
         Storage::disk('local')->delete($dataset->foto);
         $dataset->delete();
 
-        return back()->with('success', 'Dataset wajah dihapus.');
+        $tujuan = $id === null
+            ? route('admin.dataset.index')
+            : route('admin.dataset.show', ['peran' => $peran, 'id' => $id]);
+
+        return redirect($tujuan)->with('success', 'Sampel wajah dihapus.');
     }
 
     private function pesanGagal(array $hasil): string

@@ -17,7 +17,10 @@ class PencocokWajah
      */
     public function cocokkan(array $encoding, ?string $peran = null): ?array
     {
-        $terbaik = null;
+        $kandidat = [];
+        if (count($encoding) !== 128 || ! array_is_list($encoding)) {
+            return null;
+        }
 
         $query = DatasetWajah::with(['siswa', 'guru']);
         if ($peran === 'siswa') {
@@ -28,14 +31,19 @@ class PencocokWajah
 
         foreach ($query->get() as $d) {
             $ref = json_decode($d->face_encoding, true);
-            if (! is_array($ref) || count($ref) !== 128) {
+            if (! is_array($ref) || ! array_is_list($ref) || count($ref) !== 128 || $d->pemilik === null) {
                 continue;
             }
 
             $jarak = $this->jarak($encoding, $ref);
 
-            if ($terbaik === null || $jarak < $terbaik['jarak']) {
-                $terbaik = [
+            if (! is_finite($jarak) || $jarak > config('face.threshold')) {
+                continue;
+            }
+
+            $kunci = $d->peran.':'.($d->id_siswa ?? $d->id_guru);
+            if (! isset($kandidat[$kunci]) || $jarak < $kandidat[$kunci]['jarak']) {
+                $kandidat[$kunci] = [
                     'peran' => $d->peran,
                     'id'    => $d->id_siswa ?? $d->id_guru,
                     'nama'  => $d->pemilik ?? '-',
@@ -44,10 +52,13 @@ class PencocokWajah
             }
         }
 
-        if ($terbaik === null || $terbaik['jarak'] > config('face.threshold')) {
+        // Banyak foto milik satu orang tetap dihitung sebagai satu kandidat.
+        // Jika dua identitas memenuhi threshold, jangan mencatat ke orang yang salah.
+        if (count($kandidat) !== 1) {
             return null;
         }
 
+        $terbaik = reset($kandidat);
         $terbaik['confidence'] = round(max(0, 1 - $terbaik['jarak']) * 100, 2);
 
         return $terbaik;
@@ -96,6 +107,9 @@ class PencocokWajah
     {
         $jumlah = 0.0;
         for ($i = 0; $i < 128; $i++) {
+            if (! is_numeric($a[$i]) || ! is_numeric($b[$i])) {
+                return INF;
+            }
             $selisih = $a[$i] - $b[$i];
             $jumlah += $selisih * $selisih;
         }
