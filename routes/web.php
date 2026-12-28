@@ -31,6 +31,8 @@ Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function
     // Dataset wajah (hanya admin)
     Route::get('/dataset', [DatasetController::class, 'index'])->name('dataset.index');
     Route::post('/dataset', [DatasetController::class, 'store'])->name('dataset.store');
+    Route::get('/dataset/folder/{peran}/{id}', [DatasetController::class, 'show'])
+        ->whereIn('peran', ['siswa', 'guru'])->whereNumber('id')->name('dataset.show');
     Route::get('/dataset/{dataset}/foto', [DatasetController::class, 'foto'])->name('dataset.foto');
     Route::delete('/dataset/{dataset}', [DatasetController::class, 'destroy'])->name('dataset.destroy');
 
