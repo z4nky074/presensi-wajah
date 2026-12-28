@@ -6,6 +6,7 @@ use App\Models\DatasetWajah;
 use App\Models\Guru;
 use App\Models\Siswa;
 use App\Services\FaceService;
+use App\Services\PencocokWajah;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -14,7 +15,7 @@ class DatasetController extends Controller
     /** Jumlah foto minimal per orang agar dataset dianggap lengkap. */
     private const MIN_FOTO = 3;
 
-    public function __construct(private FaceService $face)
+    public function __construct(private FaceService $face, private PencocokWajah $pencocok)
     {
     }
 
@@ -104,6 +105,14 @@ class DatasetController extends Controller
                 if ($hasil['code'] === 'service_down') {
                     break; // layanan mati, percuma melanjutkan foto berikutnya
                 }
+
+                continue;
+            }
+
+            // 1b. Tolak jika wajah ini sudah terdaftar atas orang lain
+            $duplikat = $this->pencocok->cariDuplikat($hasil['encoding'], $data['peran'], (int) $data[$kolom]);
+            if ($duplikat) {
+                $gagal[] = $nama.' (wajah sudah terdaftar atas nama '.$duplikat['nama'].')';
 
                 continue;
             }

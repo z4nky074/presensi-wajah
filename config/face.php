@@ -9,6 +9,10 @@ return [
     // dlib bawaan 0.6; 0.5 lebih ketat. Nilai final ditetapkan lewat pengujian.
     'threshold' => (float) env('FACE_THRESHOLD', 0.5),
 
+    // Jarak maksimum agar wajah baru dianggap duplikat milik orang lain
+    // saat unggah dataset (harus lebih kecil dari threshold di atas).
+    'duplicate_threshold' => (float) env('FACE_DUPLICATE_THRESHOLD', 0.4),
+
     // Toleransi keterlambatan (menit) setelah jam masuk pada jadwal.
     'toleransi_menit' => (int) env('FACE_LATE_TOLERANCE', 0),
 ];
