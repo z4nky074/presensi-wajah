@@ -92,6 +92,7 @@ class ProfileTest extends TestCase
             'nama' => 'Guru Baru',
             'username' => 'gurubaruu',
             'password' => 'passwordbaru',
+            'password_confirmation' => 'passwordbaru',
             'email' => 'guru-baru@example.com',
             'no_hp' => '0822222222',
             'foto_profil' => $foto,
@@ -107,5 +108,18 @@ class ProfileTest extends TestCase
         $this->assertNotNull($guru->foto_profil);
         Storage::disk('public')->assertExists($guru->foto_profil);
         $this->assertSame($guru->foto_profil, session('auth_foto_profil'));
+    }
+
+    public function test_password_profil_tidak_diubah_jika_konfirmasi_salah(): void
+    {
+        $admin = Admin::create([
+            'nama' => 'Admin Uji', 'username' => 'adminuji', 'password' => 'passwordlama',
+        ]);
+        $this->withSession(['auth_role' => 'admin', 'auth_id' => $admin->id_admin])
+            ->put(route('profile.update'), [
+                'nama' => 'Admin Uji', 'username' => 'adminuji',
+                'password' => 'passwordbaru', 'password_confirmation' => 'berbeda',
+            ])->assertSessionHasErrors('password');
+        $this->assertTrue(Hash::check('passwordlama', $admin->fresh()->password));
     }
 }

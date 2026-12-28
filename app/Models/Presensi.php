@@ -10,9 +10,9 @@ class Presensi extends Model
     protected $primaryKey = 'id_presensi';
     protected $fillable = [
         'id_siswa', 'id_guru', 'tanggal', 'jam_masuk', 'jam_pulang',
-        'jenis_presensi', 'status', 'confidence', 'metode_verifikasi',
+        'jenis_presensi', 'status', 'confidence', 'metode_verifikasi', 'keterlambatan_detik',
     ];
-    protected $casts = ['tanggal' => 'date:Y-m-d'];
+    protected $casts = ['tanggal' => 'date:Y-m-d', 'keterlambatan_detik' => 'integer'];
 
     public function siswa()
     {
@@ -34,8 +34,21 @@ class Presensi extends Model
         return $this->id_siswa ? 'Siswa' : 'Guru';
     }
 
+    public function getDurasiKeterlambatanAttribute(): string
+    {
+        if ($this->status !== 'Terlambat') {
+            return '-';
+        }
+
+        if ($this->keterlambatan_detik === null) {
+            return 'Tidak tercatat';
+        }
+
+        return intdiv($this->keterlambatan_detik, 60).' menit '.($this->keterlambatan_detik % 60).' detik';
+    }
+
     public function getNamaKelasAttribute(): string
     {
-        return $this->siswa?->kelas?->nama_kelas ?? '-';
+        return $this->siswa?->kelas?->nama_kelas ?? $this->guru?->kelas?->nama_kelas ?? '-';
     }
 }

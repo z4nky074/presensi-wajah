@@ -8,18 +8,19 @@
     @if ($siswa->exists) @method('PUT') @endif
     <div class="grid2">
         <div class="field">
-            <label>NIS</label>
+            <label>NIS <span class="required-mark" aria-hidden="true">*</span></label>
             <input name="nis" value="{{ old('nis', $siswa->nis) }}" required>
             @error('nis') <div class="err">{{ $message }}</div> @enderror
         </div>
         <div class="field">
-            <label>Nama Lengkap</label>
+            <label>Nama Lengkap <span class="required-mark" aria-hidden="true">*</span></label>
             <input name="nama" value="{{ old('nama', $siswa->nama) }}" required>
             @error('nama') <div class="err">{{ $message }}</div> @enderror
         </div>
         <div class="field">
-            <label>Jenis Kelamin</label>
+            <label>Jenis Kelamin <span class="required-mark" aria-hidden="true">*</span></label>
             <select name="jenis_kelamin" required>
+                <option value="">- pilih jenis kelamin -</option>
                 @foreach (['L' => 'Laki-laki', 'P' => 'Perempuan'] as $v => $t)
                     <option value="{{ $v }}" @selected(old('jenis_kelamin', $siswa->jenis_kelamin) === $v)>{{ $t }}</option>
                 @endforeach
@@ -27,7 +28,7 @@
             @error('jenis_kelamin') <div class="err">{{ $message }}</div> @enderror
         </div>
         <div class="field">
-            <label>Kelas</label>
+            <label>Kelas <span class="required-mark" aria-hidden="true">*</span></label>
             <select name="id_kelas" required>
                 <option value="">- pilih kelas -</option>
                 @foreach ($kelas as $k)
@@ -37,6 +38,7 @@
             @error('id_kelas') <div class="err">{{ $message }}</div> @enderror
         </div>
     </div>
+    <p class="muted"><span class="required-mark">*</span> Wajib diisi.</p>
     <button class="btn" type="submit">Simpan</button>
     <a class="btn sec" href="{{ route('admin.siswa.index') }}">Batal</a>
 </form>

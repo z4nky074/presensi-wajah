@@ -65,7 +65,7 @@ class ProfileController extends Controller
                 Rule::unique('admin', 'username')->ignore($admin->id_admin, 'id_admin'),
                 Rule::unique('guru', 'username'),
             ],
-            'password' => ['nullable', 'string', 'min:6', 'max:100'],
+            'password' => ['nullable', 'required_with:password_confirmation', 'string', 'min:6', 'max:100', 'confirmed'],
             'foto_profil' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'email' => [
                 'nullable',
@@ -73,7 +73,7 @@ class ProfileController extends Controller
                 'max:150',
                 Rule::unique('admin', 'email')->ignore($admin->id_admin, 'id_admin'),
             ],
-        ]);
+        ], ['password.confirmed' => 'Konfirmasi password tidak cocok.']);
     }
 
     private function validasiGuru(Request $request, Guru $guru): array
@@ -93,10 +93,10 @@ class ProfileController extends Controller
                 Rule::unique('guru', 'username')->ignore($guru->id_guru, 'id_guru'),
                 Rule::unique('admin', 'username'),
             ],
-            'password' => ['nullable', 'string', 'min:6', 'max:100'],
+            'password' => ['nullable', 'required_with:password_confirmation', 'string', 'min:6', 'max:100', 'confirmed'],
             'foto_profil' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'email' => 'nullable|email|max:150',
             'no_hp' => 'nullable|string|max:20',
-        ]);
+        ], ['password.confirmed' => 'Konfirmasi password tidak cocok.']);
     }
 }
